@@ -84,6 +84,8 @@ def align(photos, image_dir: Path, work: Path, log=print, num_threads=-1, use_pr
 
     # --- camera and position priors (PRD A3)
     db = pycolmap.Database.open(db_path)
+    # COLMAP adds WGS84 priors from EXIF GPS (imported photos carry it); ours replace them
+    db.clear_pose_priors()
     name_to_id = {}
     for image in db.read_all_images():
         p, e = by_name[image.name]

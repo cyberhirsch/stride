@@ -7,12 +7,13 @@ export const pb = new PocketBase(
 );
 pb.autoCancellation(false);
 
-export type License = "arr" | "cc-by" | "cc-by-sa" | "cc0";
+export type License = "arr" | "cc-by" | "cc-by-sa" | "cc0" | "pd";
 
 export const LICENSES: Record<License, string> = {
   "cc-by": "CC BY 4.0",
   "cc-by-sa": "CC BY-SA 4.0",
   cc0: "CC0 (public domain)",
+  pd: "Public domain",
   arr: "All rights reserved",
 };
 
@@ -20,7 +21,7 @@ export interface Photo extends RecordModel {
   image: string;
   title: string;
   license: License;
-  platform: "ios" | "android" | "web";
+  platform: "ios" | "android" | "web" | "external";
   device: string;
   captured_at: string;
   lat: number;
@@ -41,13 +42,44 @@ export interface Photo extends RecordModel {
   width: number;
   height: number;
   author: string;
+  /** set for photos hosted elsewhere; then `image` is empty */
+  source?: "" | Source;
+  external_id?: string;
+  external?: External | null;
   expand?: { author?: RecordModel };
 }
 
-export const MAP_FIELDS =
-  "id,collectionId,collectionName,image,lat,lon,heading,has_heading,fov_h,captured_at,title";
+export type Source = "panoramax" | "commons";
 
-export function imageUrl(p: Pick<Photo, "id" | "collectionId" | "collectionName" | "image">, thumb?: string) {
+export const SOURCES: Record<Source, string> = {
+  panoramax: "Panoramax",
+  commons: "Wikimedia Commons",
+};
+
+export interface External {
+  image: string;
+  thumb: string;
+  original: string;
+  page: string;
+  author: string;
+  author_url?: string;
+  license_name: string;
+  license_url: string;
+  instance?: string;
+}
+
+export const MAP_FIELDS =
+  "id,collectionId,collectionName,image,source,external,lat,lon,heading,has_heading,fov_h,captured_at,title";
+
+type ImageRef = Pick<Photo, "id" | "collectionId" | "collectionName" | "image" | "source" | "external">;
+
+/** Own uploads come from PocketBase; imports are hotlinked from their source. */
+export function imageUrl(p: ImageRef, thumb?: string) {
+  const ext = p.source ? p.external : null;
+  if (ext) {
+    if (!thumb) return ext.original || ext.image;
+    return thumb.startsWith("400") ? ext.thumb || ext.image : ext.image;
+  }
   return pb.files.getURL(p as RecordModel, p.image, thumb ? { thumb } : undefined);
 }
 
@@ -117,7 +149,7 @@ export function placePoses(placeId: string) {
   return pb.collection("poses").getFullList<Pose>({
     filter: pb.filter("place = {:p} && ok = true", { p: placeId }),
     expand: "photo",
-    fields: "*,expand.photo.id,expand.photo.collectionId,expand.photo.collectionName,expand.photo.image,expand.photo.width,expand.photo.height,expand.photo.title",
+    fields: "*,expand.photo.id,expand.photo.collectionId,expand.photo.collectionName,expand.photo.image,expand.photo.source,expand.photo.external,expand.photo.width,expand.photo.height,expand.photo.title",
   });
 }
 

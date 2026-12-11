@@ -28,13 +28,18 @@ struct PhotoSummary: Decodable, Identifiable, Equatable {
     let fovH: Double?
     let capturedAt: String?
     let title: String?
+    /// "panoramax" / "commons" for photos hosted elsewhere; then `image` is empty.
+    var source: String? = nil
+    var external: External? = nil
 
     enum CodingKeys: String, CodingKey {
-        case id, collectionId, image, lat, lon, heading, title
+        case id, collectionId, image, lat, lon, heading, title, source, external
         case hasHeading = "has_heading"
         case fovH = "fov_h"
         case capturedAt = "captured_at"
     }
+
+    var ext: External? { (source ?? "").isEmpty ? nil : external }
 
     var coordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: lat, longitude: lon)
@@ -70,6 +75,8 @@ struct PhotoDetail: Decodable {
     let focalLength35mm: Double?
     let width: Double?
     let height: Double?
+    var source: String? = nil
+    var external: External? = nil
     let expand: Expand?
 
     struct Expand: Decodable {
@@ -78,6 +85,7 @@ struct PhotoDetail: Decodable {
 
     enum CodingKeys: String, CodingKey {
         case id, image, author, title, license, platform, device, lat, lon, heading, pitch, roll, width, height, expand
+        case source, external
         case capturedAt = "captured_at"
         case gpsAccuracy = "gps_accuracy"
         case headingAccuracy = "heading_accuracy"
@@ -88,10 +96,49 @@ struct PhotoDetail: Decodable {
         case focalLength35mm = "focal_length_35mm"
     }
 
+    var ext: External? { (source ?? "").isEmpty ? nil : external }
+
     var authorName: String? {
+        if let ext, !ext.author.isEmpty { return ext.author }
         guard let user = expand?.author else { return nil }
         if let name = user.name, !name.isEmpty { return name }
         return nil
+    }
+}
+
+/// Where an imported photo lives and how to credit it (see API.md "External photos").
+struct External: Decodable, Equatable {
+    var image: String = ""
+    var thumb: String = ""
+    var original: String = ""
+    var page: String = ""
+    var author: String = ""
+    var licenseName: String = ""
+    var licenseUrl: String = ""
+
+    enum CodingKeys: String, CodingKey {
+        case image, thumb, original, page, author
+        case licenseName = "license_name"
+        case licenseUrl = "license_url"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        image = try c.decodeIfPresent(String.self, forKey: .image) ?? ""
+        thumb = try c.decodeIfPresent(String.self, forKey: .thumb) ?? ""
+        original = try c.decodeIfPresent(String.self, forKey: .original) ?? ""
+        page = try c.decodeIfPresent(String.self, forKey: .page) ?? ""
+        author = try c.decodeIfPresent(String.self, forKey: .author) ?? ""
+        licenseName = try c.decodeIfPresent(String.self, forKey: .licenseName) ?? ""
+        licenseUrl = try c.decodeIfPresent(String.self, forKey: .licenseUrl) ?? ""
+    }
+
+    static func sourceName(_ source: String?) -> String {
+        switch source {
+        case "panoramax": return "Panoramax"
+        case "commons": return "Wikimedia Commons"
+        default: return source ?? ""
+        }
     }
 }
 

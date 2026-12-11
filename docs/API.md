@@ -25,11 +25,11 @@ Collection `users` (email + password).
 
 | field | type | meaning |
 |---|---|---|
-| `author` | relation → users | must equal the logged-in user's id |
-| `image` | file | JPEG (preferred), PNG or WebP, ≤ 30 MB; EXIF kept |
+| `author` | relation → users | must equal the logged-in user's id; empty for external photos |
+| `image` | file | JPEG (preferred), PNG or WebP, ≤ 30 MB; EXIF kept; required for uploads, empty for external photos |
 | `title` | text ≤ 200 | optional |
-| `license` | `arr` · `cc-by` · `cc-by-sa` · `cc0` | required |
-| `platform` | `ios` · `android` · `web` | required |
+| `license` | `arr` · `cc-by` · `cc-by-sa` · `cc0` · `pd` | required; `pd` only on imports |
+| `platform` | `ios` · `android` · `web` · `external` | required |
 | `device` | text | e.g. `Google Pixel 8` |
 | `captured_at` | date, ISO 8601 UTC | required |
 | `lat`, `lon` | number, WGS84 degrees | required |
@@ -48,6 +48,9 @@ Collection `users` (email + password).
 | `has_tilt` | bool | true if `pitch` and `roll` were measured |
 | `sensors` | JSON | free-form extras: `{app_version, heading_source, magnetic_declination, calibration, samples: [...]}` |
 | `hidden` | bool | set by moderation only; clients cannot write it |
+| `source` | `panoramax` · `commons` | empty for uploads; server-only |
+| `external_id` | text | id at the source; unique per source; server-only |
+| `external` | JSON | see External photos; server-only |
 | `created`, `updated` | autodate | |
 
 Create: `POST /api/collections/photos/records`, `multipart/form-data`, one
@@ -61,11 +64,32 @@ Map query (bounding box):
 GET /api/collections/photos/records
   ?filter=(lat>=S && lat<=N && lon>=W && lon<=E)
   &sort=-captured_at&perPage=500&skipTotal=1
-  &fields=id,collectionId,image,lat,lon,heading,has_heading,fov_h,captured_at,title
+  &fields=id,collectionId,image,source,external,lat,lon,heading,has_heading,fov_h,captured_at,title
 ```
 
 Image URLs: `/api/files/photos/<id>/<image>`; thumbnails `?thumb=400x0` and
-`?thumb=1600x0`.
+`?thumb=1600x0`. For external photos (`source` set) use `external.thumb`
+instead of 400x0, `external.image` instead of 1600x0, `external.original` for
+full size.
+
+### External photos
+
+Photos hosted on Panoramax or Wikimedia Commons are referenced, not copied.
+Only the server imports them:
+
+```
+pocketbase stride-import panoramax <minLon,minLat,maxLon,maxLat> [max=500]
+pocketbase stride-import commons <lat,lon> <radius m, ≤ 10000> [max=500]
+```
+
+Panoramax: flat pictures only (360° skipped), licenses CC BY-SA / CC BY /
+etalab-2.0. Commons: JPEGs with a camera location and camera EXIF; CC BY,
+CC BY-SA, CC0 and public domain (no NC/ND, no GFDL-only).
+
+`external` = `{image, thumb, original, page, author, author_url,
+license_name, license_url, instance, sequence}`. Clients **must** show
+`author`, `license_name` and a link to `page` wherever the photo is shown
+(CC BY / BY-SA attribution).
 
 ## Collection `reports`
 

@@ -47,7 +47,7 @@ export class Uploader {
     const licenseSelect = h(
       "select",
       { onchange: (e: Event) => this.setLicense((e.target as HTMLSelectElement).value as License) },
-      ...Object.entries(LICENSES).map(([v, label]) => h("option", { value: v, selected: v === this.license }, label)),
+      ...Object.entries(LICENSES).filter(([v]) => v !== "pd").map(([v, label]) => h("option", { value: v, selected: v === this.license }, label)),
     );
 
     const pending = this.items.filter((i) => i.status !== "done");

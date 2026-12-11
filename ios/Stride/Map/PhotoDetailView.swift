@@ -16,7 +16,7 @@ struct PhotoDetailView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    AsyncImage(url: client.fileURL(recordId: summary.id, fileName: summary.image, thumb: "400x0")) { phase in
+                    AsyncImage(url: imageURL(thumb: "400x0")) { phase in
                         switch phase {
                         case .success(let image):
                             image.resizable().scaledToFit()
@@ -57,12 +57,21 @@ struct PhotoDetailView: View {
         .presentationDetents([.medium, .large])
         .task { await loadDetail() }
         .fullScreenCover(isPresented: $showFull) {
-            FullImageView(url: client.fileURL(recordId: summary.id, fileName: summary.image, thumb: "1600x0"))
+            FullImageView(url: imageURL(thumb: "1600x0"))
         }
         .sheet(isPresented: $showReport) {
             ReportView(photoId: summary.id)
                 .environmentObject(auth)
         }
+    }
+
+    /// Own uploads come from PocketBase; imports are hotlinked from their source.
+    private func imageURL(thumb: String) -> URL? {
+        if let ext = summary.ext {
+            let s = thumb.hasPrefix("400") && !ext.thumb.isEmpty ? ext.thumb : ext.image
+            return URL(string: s)
+        }
+        return client.fileURL(recordId: summary.id, fileName: summary.image, thumb: thumb)
     }
 
     private var displayTitle: String {
@@ -88,7 +97,11 @@ struct PhotoDetailView: View {
         VStack(alignment: .leading, spacing: 6) {
             row("Author", d?.authorName ?? "—")
             row("Taken", dateText(d?.capturedAt ?? summary.capturedAt))
-            row("License", d?.license.map { License.displayName(for: $0) } ?? "—")
+            if let ext = d?.ext ?? summary.ext, !ext.licenseName.isEmpty {
+                row("License", ext.licenseName)
+            } else {
+                row("License", d?.license.map { License.displayName(for: $0) } ?? "—")
+            }
             if let headingText = headingText(d) {
                 row("Heading", headingText)
             }
@@ -105,6 +118,11 @@ struct PhotoDetailView: View {
                 row("Device", device)
             }
             row("Position", String(format: "%.6f, %.6f", summary.lat, summary.lon))
+            if let ext = summary.ext, let page = URL(string: ext.page) {
+                Link("View on \(External.sourceName(summary.source))", destination: page)
+                    .font(.footnote)
+                    .padding(.top, 4)
+            }
         }
     }
 
@@ -143,7 +161,7 @@ struct PhotoDetailView: View {
 }
 
 struct FullImageView: View {
-    let url: URL
+    let url: URL?
     @Environment(\.dismiss) private var dismiss
     @State private var scale: CGFloat = 1
     @State private var lastScale: CGFloat = 1

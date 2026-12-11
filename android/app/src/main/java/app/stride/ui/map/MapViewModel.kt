@@ -80,7 +80,8 @@ class MapViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     suspend fun imageUrl(p: PhotoDetail, thumb: String): String =
-        app.api.fileUrl(p.collectionId, p.id, p.image, thumb)
+        p.ext?.let { if (thumb.startsWith("400")) it.thumb.ifBlank { it.image } else it.image }
+            ?: app.api.fileUrl(p.collectionId, p.id, p.image, thumb)
 
     /** Returns null on success, else an error message. */
     suspend fun report(photoId: String, reason: ReportReason, note: String): String? = try {

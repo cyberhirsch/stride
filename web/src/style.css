@@ -82,6 +82,8 @@ label.inline input { width: 72px; padding: 4px 6px; }
 .meta { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; padding: 16px; }
 .meta dt { color: var(--dim); font: 11px/1.9 var(--font-ui); text-transform: uppercase; letter-spacing: 0.05rem; }
 .meta dd { margin: 0; }
+.meta a { color: inherit; text-decoration: underline; text-decoration-color: var(--dim); text-underline-offset: 3px; }
+.meta a:hover { text-decoration-color: currentColor; }
 .panel-actions { display: flex; gap: 8px; padding: 0 16px 16px; }
 .pad { padding: 16px; }
 

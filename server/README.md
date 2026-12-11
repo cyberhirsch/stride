@@ -40,3 +40,16 @@ python3 tools/prepare_seed.py /tmp/stride_landscapes.csv --min-score 0.05
 docker exec stride-pb /pb/pocketbase import-seed you@example.com arr \
   --dir=/pb_data --hooksDir=/pb/pb_hooks --migrationsDir=/pb/pb_migrations
 ```
+
+## External photos (Panoramax, Wikimedia Commons)
+
+Referenced, not copied: records hold metadata and image URLs; clients and the
+alignment worker load the images from the source. Re-running skips known ones.
+
+```bash
+F="--dir=/pb_data --hooksDir=/pb/pb_hooks --migrationsDir=/pb/pb_migrations"
+# bbox: minLon,minLat,maxLon,maxLat
+docker exec stride-pb /pb/pocketbase stride-import panoramax 12.10,47.84,12.16,47.87 500 $F
+# centre lat,lon, radius in metres (max 10000)
+docker exec stride-pb /pb/pocketbase stride-import commons 47.8561,12.1289 2000 500 $F
+```

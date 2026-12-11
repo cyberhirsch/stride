@@ -130,7 +130,7 @@ struct APIClient {
             ("sort", "-captured_at"),
             ("perPage", "500"),
             ("skipTotal", "1"),
-            ("fields", "id,collectionId,image,lat,lon,heading,has_heading,fov_h,captured_at,title"),
+            ("fields", "id,collectionId,image,source,external,lat,lon,heading,has_heading,fov_h,captured_at,title"),
         ]
         let req = try makeRequest("GET", "api/collections/photos/records", query: query)
         return try await send(req, as: ListResponse<PhotoSummary>.self).items

@@ -47,6 +47,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -54,6 +55,7 @@ import app.stride.store.License
 import app.stride.store.PhotoDetail
 import app.stride.store.ReportReason
 import app.stride.store.SettingsState
+import app.stride.store.sourceLabel
 import app.stride.sensors.OrientationMath
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
@@ -96,12 +98,18 @@ fun PhotoSheet(vm: MapViewModel, settings: SettingsState) {
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(p.title.ifBlank { "Untitled" }, style = MaterialTheme.typography.titleLarge)
-                    val author = p.expand?.author?.name?.ifBlank { null } ?: "Unknown author"
+                    val author = p.ext?.author?.ifBlank { null } ?: p.expand?.author?.name?.ifBlank { null } ?: "Unknown author"
                     Text("$author · ${formatDate(p.capturedAt)}", style = MaterialTheme.typography.bodyMedium)
                 }
                 IconButton(onClick = { reporting = true }) { Icon(Icons.Filled.Flag, "Report") }
             }
             Details(p)
+            p.ext?.let { ext ->
+                val uri = LocalUriHandler.current
+                TextButton(onClick = { runCatching { uri.openUri(ext.page) } }, enabled = ext.page.isNotBlank()) {
+                    Text("View on ${sourceLabel(p.source)}")
+                }
+            }
             thanks?.let { Text(it, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(vertical = 8.dp)) }
         }
     }
@@ -122,7 +130,8 @@ fun PhotoSheet(vm: MapViewModel, settings: SettingsState) {
 @Composable
 private fun Details(p: PhotoDetail) {
     val lines = buildList {
-        add("Licence" to License.of(p.license).label)
+        add("Licence" to (p.ext?.licenseName?.ifBlank { null } ?: License.of(p.license).label))
+        p.ext?.let { add("Source" to sourceLabel(p.source)) }
         if (p.hasHeading && p.heading != null) {
             val acc = p.headingAccuracy?.let { " ±%.0f°".format(Locale.US, it) } ?: ""
             add("Heading" to "%.0f° %s%s".format(Locale.US, p.heading, OrientationMath.compassPoint(p.heading), acc))

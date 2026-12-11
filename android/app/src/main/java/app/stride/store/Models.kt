@@ -82,10 +82,33 @@ data class PhotoDetail(
     @SerialName("gps_accuracy") val gpsAccuracy: Double? = null,
     @SerialName("focal_length_35mm") val focalLength35mm: Double? = null,
     val device: String = "",
+    /** "panoramax" / "commons" for photos hosted elsewhere; then [image] is empty. */
+    val source: String = "",
+    val external: External? = null,
     val expand: Expand? = null,
 ) {
     @Serializable
     data class Expand(val author: UserRecord? = null)
+
+    val ext: External? get() = if (source.isNotBlank()) external else null
+}
+
+/** Where an imported photo lives and how to credit it (see API.md "External photos"). */
+@Serializable
+data class External(
+    val image: String = "",
+    val thumb: String = "",
+    val original: String = "",
+    val page: String = "",
+    val author: String = "",
+    @SerialName("license_name") val licenseName: String = "",
+    @SerialName("license_url") val licenseUrl: String = "",
+)
+
+fun sourceLabel(source: String) = when (source) {
+    "panoramax" -> "Panoramax"
+    "commons" -> "Wikimedia Commons"
+    else -> source
 }
 
 @Serializable

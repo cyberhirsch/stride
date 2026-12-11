@@ -143,7 +143,11 @@ function claim(app, worker) {
         continue; // deleted since the job was queued
       }
       if (p.getBool("hidden")) continue;
-      const item = { id: p.id, image: `/api/files/${p.collection().id}/${p.id}/${p.getString("image")}` };
+      // own uploads: server path (worker adds ?thumb=1600x0); imports: absolute URL elsewhere
+      const ext = p.getString("source") ? JSON.parse(toString(p.get("external")) || "{}") : null;
+      const image = ext ? ext.image : `/api/files/${p.collection().id}/${p.id}/${p.getString("image")}`;
+      if (!image) continue;
+      const item = { id: p.id, image };
       for (const f of PHOTO_FIELDS) item[f] = p.get(f);
       photos.push(item);
     }

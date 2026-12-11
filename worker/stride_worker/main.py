@@ -27,6 +27,8 @@ from .align import align
 log = logging.getLogger("stride-worker")
 IDLE_SLEEP = 60
 HEARTBEAT = 300
+THUMB_W = 1600
+USER_AGENT = "StrideWorker/0.1 (https://github.com/cyberhirsch/stride)"
 
 
 class Client:
@@ -57,10 +59,28 @@ class Client:
         return None if r.status_code == 204 else r.json()
 
     def download(self, photo, dest: Path):
+        src = photo["image"]
+        if src.startswith(("http://", "https://")):
+            # hosted elsewhere (Panoramax, Commons): no Stride token, scale down ourselves
+            r = requests.get(src, headers={"User-Agent": USER_AGENT}, timeout=120)
+            r.raise_for_status()
+            dest.write_bytes(r.content)
+            shrink(dest, THUMB_W)
+            return
         # 1600 px thumbnails: enough for matching, a fraction of the bandwidth
-        r = self.s.get(f"{self.url}{photo['image']}", params={"thumb": "1600x0"}, timeout=120)
+        r = self.s.get(f"{self.url}{src}", params={"thumb": f"{THUMB_W}x0"}, timeout=120)
         r.raise_for_status()
         dest.write_bytes(r.content)
+
+
+def shrink(path: Path, width: int):
+    from PIL import Image
+
+    with Image.open(path) as im:
+        if im.width <= width:
+            return
+        im = im.convert("RGB").resize((width, round(im.height * width / im.width)), Image.LANCZOS)
+        im.save(path, "JPEG", quality=92)
 
 
 def heartbeat_loop(client, job_id, stop: threading.Event):
