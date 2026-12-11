@@ -125,14 +125,23 @@ function panoramaxItem(f) {
   };
 }
 
+const PAGE = 1000;
+
 /** Import flat (non-360°) pictures inside bbox [minLon, minLat, maxLon, maxLat]. */
 function importPanoramax(app, bbox, max) {
   const n = { added: 0, skipped: 0, rejected: 0, failed: 0 };
-  let url = `${PANORAMAX}/search?bbox=${bbox.join(",")}&limit=100`;
   let seen = 0;
-  while (url && seen < max) {
-    const page = get(url);
-    for (const f of page.features || []) {
+  // the search answers at most PAGE items without a next link: split full boxes
+  const visit = (box, depth) => {
+    if (seen >= max) return;
+    const page = get(`${PANORAMAX}/search?bbox=${box.join(",")}&limit=${PAGE}&filter=field_of_view%3C180`);
+    const feats = page.features || [];
+    if (feats.length >= PAGE && depth < 8) {
+      const [w, s, e, nn] = box, mx = (w + e) / 2, my = (s + nn) / 2;
+      for (const q of [[w, s, mx, my], [mx, s, e, my], [w, my, mx, nn], [mx, my, e, nn]]) visit(q, depth + 1);
+      return;
+    }
+    for (const f of feats) {
       if (seen >= max) break;
       seen++;
       const item = panoramaxItem(f);
@@ -144,9 +153,8 @@ function importPanoramax(app, bbox, max) {
         console.log("panoramax", f.id, err);
       }
     }
-    const next = (page.links || []).find((l) => l.rel === "next");
-    url = next && next.href !== url ? next.href : null;
-  }
+  };
+  visit(bbox, 0);
   return n;
 }
 
